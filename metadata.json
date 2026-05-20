@@ -1,0 +1,6 @@
+{
+  "name": "Ozitrans Manage",
+  "description": "Professional transport website and driver portal for proof of delivery and trip management.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": []
+}

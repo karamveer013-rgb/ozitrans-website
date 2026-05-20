@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if false; }
+
+    function isSignedIn() { return request.auth != null; }
+    
+    // Note: Bootstrapping Admin using the user's email 
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'karamveer013@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+    
+    function isDriver() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'driver';
+    }
+
+    function existing() { return resource.data; }
+    function incoming() { return request.resource.data; }
+    
+    // USERS
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Admin list enforcement
+      allow list: if isAdmin();
+      
+      // Strict create constraints
+      allow create: if isSignedIn() 
+                    && request.auth.uid == userId
+                    && incoming().keys().hasAny(['role', 'email'])
+                    && incoming().email == request.auth.token.email;
+                    
+      allow update: if isSignedIn() && request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone']);
+      allow update: if isAdmin();
+    }
+
+    // TRIPS
+    match /trips/{tripId} {
+      // Driver reading their own or admin reads all
+      allow get: if isSignedIn() && (isAdmin() || existing().driverId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().driverId == request.auth.uid);
+      
+      // Admins manage trips
+      allow create, delete: if isAdmin();
+      
+      // Admin update
+      allow update: if isAdmin();
+      
+      // Driver update allowed for status only
+      allow update: if isSignedIn() && existing().driverId == request.auth.uid
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+                    && incoming().status in ['scheduled', 'in_transit', 'completed'];
+    }
+
+    // PODs (Proof of Delivery)
+    match /pods/{podId} {
+      allow get: if isSignedIn() && (isAdmin() || existing().driverId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().driverId == request.auth.uid);
+      
+      allow create: if isSignedIn() 
+                    && incoming().driverId == request.auth.uid
+                    && incoming().keys().hasAll(['tripId', 'driverId', 'photoUrl'])
+                    && incoming().tripId is string
+                    && incoming().photoUrl is string;
+                    
+      allow delete, update: if isAdmin();
+    }
+    
+    // Invoices
+    match /invoices/{invoiceId} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+
+    // Messages (Chat)
+    match /messages/{messageId} {
+      // Admins can read all messages, drivers can only read their own chat room specified by driverId
+      allow get: if isSignedIn() && (isAdmin() || existing().driverId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().driverId == request.auth.uid);
+      
+      // Drivers and Admins can create messages
+      allow create: if isSignedIn() 
+                    && (isAdmin() || incoming().driverId == request.auth.uid)
+                    && incoming().senderId == request.auth.uid
+                    && incoming().keys().hasAll(['text', 'driverId', 'senderId', 'senderRole', 'createdAt'])
+                    && incoming().text is string
+                    && incoming().senderRole in ['admin', 'driver'];
+                    
+      // Only admins can delete/update messages
+      allow delete, update: if isAdmin();
+    }
+
+    // Maintenance / JobCards
+    match /jobCards/{jobCardId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && incoming().keys().hasAll(['vehicleId', 'vehicleType', 'description', 'status', 'createdAt', 'reportedBy']);
+      allow update: if isSignedIn() && (isAdmin() || existing().reportedBy == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Telematics / Vehicles
+    match /vehicles/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

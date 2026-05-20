@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user in the system (driver or admin).",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["driver", "admin"] },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["role", "email"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "A transport trip assigned to a driver.",
+      "type": "object",
+      "properties": {
+        "driverId": { "type": "string" },
+        "status": { "type": "string", "enum": ["scheduled", "in_transit", "completed", "cancelled"] },
+        "origin": { "type": "string" },
+        "destination": { "type": "string" },
+        "customerName": { "type": "string" },
+        "description": { "type": "string" },
+        "plannedDate": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["driverId", "status", "origin", "destination"]
+    },
+    "POD": {
+      "title": "Proof of Delivery",
+      "description": "Proof of delivery submitted by a driver for a trip.",
+      "type": "object",
+      "properties": {
+        "tripId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "signatureData": { "type": "string" },
+        "notes": { "type": "string" },
+        "gpsLat": { "type": "number" },
+        "gpsLng": { "type": "number" }
+      },
+      "required": ["tripId", "driverId", "photoUrl"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Invoice mapped to Xero.",
+      "type": "object",
+      "properties": {
+        "tripId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "sent"] },
+        "xeroId": { "type": "string" }
+      },
+      "required": ["tripId", "amount", "status"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Chat message between a driver and dispatch.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "driverId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["driver", "admin"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["text", "driverId", "senderId", "senderRole", "createdAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Vehicle telematics data",
+      "type": "object",
+      "properties": {
+        "vehicleId": { "type": "string" },
+        "type": { "type": "string" },
+        "fuelLevel": { "type": "number" },
+        "maintenanceInterval": { "type": "string" },
+        "nextMaintenanceDate": { "type": "string" }
+      },
+      "required": ["vehicleId", "type", "fuelLevel"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles managed via Authentication."
+    },
+    "trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Trips managed by admins, executed by drivers."
+    },
+    "pods/{podId}": {
+      "schema": { "$ref": "#/entities/POD" },
+      "description": "Proof of delivery records tied to trips."
+    },
+    "invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices tied to trips."
+    },
+    "messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Chat messages."
+    },
+    "vehicles/{documentId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Vehicle fleet telematics."
+    }
+  }
+}
